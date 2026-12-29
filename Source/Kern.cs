@@ -86,7 +86,7 @@ namespace DownloadWaechter
         };
 
         public event Action<Schnappschuss> Neu;
-        public event Action<string> Meldung;
+        public event Action<Func<string>> Meldung;       // Text in der gerade gewählten Sprache
         public event Action<Func<string>, bool> Beendet;      // Text, Erfolg
 
         readonly Stopwatch uhr = Stopwatch.StartNew();
@@ -158,13 +158,13 @@ namespace DownloadWaechter
         public void NeuSuchen() { neuSuchen = true; wecker.Set(); }
         public void Schliessen() { ende = true; stopp = true; wecker.Set(); if (faden != null) faden.Join(8000); }
 
-        void Melde(string text) { var m = Meldung; if (m != null) m(text); }
+        void Melde(Func<string> text) { var m = Meldung; if (m != null) m(text); }
 
         // --- Hauptschleife ---------------------------------------------------
 
         void Schleife()
         {
-            try { PlanNachAbsturz(); } catch (Exception e) { Melde(Txt.S("Energieplan: ", "Power plan: ") + e.Message); }
+            try { PlanNachAbsturz(); } catch (Exception e) { Melde(() => Txt.S("Energieplan: ", "Power plan: ") + e.Message); }
             double tickEnde = Jetzt;
             while (!ende)
             {
@@ -174,7 +174,7 @@ namespace DownloadWaechter
                     if (luecke > 60) NachPause(luecke);
                     Tick();
                 }
-                catch (Exception e) { Melde(Txt.S("Prüfung fehlgeschlagen: ", "Check failed: ") + e.Message); }
+                catch (Exception e) { Melde(() => Txt.S("Prüfung fehlgeschlagen: ", "Check failed: ") + e.Message); }
                 tickEnde = Jetzt;
                 if (ende) break;
                 wecker.WaitOne(phase == Phase.Countdown ? 1000 : phase == Phase.Warten ? 5000 : 2000);
@@ -191,7 +191,7 @@ namespace DownloadWaechter
             zuletztAktiv += luecke;
             ruheSeit = -1;
             if (phase == Phase.Countdown) phase = Phase.Warten;
-            if (phase != Phase.Vorschau) Melde(Txt.S("Der PC war im Standby, prüfe weiter.", "The PC was in standby, checking again."));
+            if (phase != Phase.Vorschau) Melde(() => Txt.S("Der PC war im Standby, prüfe weiter.", "The PC was in standby, checking again."));
         }
 
         void Tick()
@@ -221,9 +221,9 @@ namespace DownloadWaechter
             foreach (var a in aktive) beobachtet[a.Schluessel] = a;
             ruheSeit = -1; zuletztAktiv = Jetzt;
             phase = Phase.Warten;
-            Melde(Txt.S("Überwachung gestartet: ", "Monitoring started: ") + string.Join(", ", aktive.Select(a => a.Client).Distinct()));
+            Melde(() => Txt.S("Überwachung gestartet: ", "Monitoring started: ") + string.Join(", ", aktive.Select(a => a.Client).Distinct()));
             PlanSparen();
-            if (!opt.Test && Win.SetThreadExecutionState(0x80000001) == 0) Melde(Txt.S("Der automatische Standby konnte nicht gesperrt werden.", "Automatic standby could not be blocked."));
+            if (!opt.Test && Win.SetThreadExecutionState(0x80000001) == 0) Melde(() => Txt.S("Der automatische Standby konnte nicht gesperrt werden.", "Automatic standby could not be blocked."));
             Zeige(alle);
         }
 
@@ -239,14 +239,14 @@ namespace DownloadWaechter
             if (offen > 0)
             {
                 ruheSeit = -1;
-                if (phase == Phase.Countdown) { phase = Phase.Warten; Melde(Txt.S("Es ist wieder ein Download offen, warte weiter.", "Another download is open, still waiting.")); }
+                if (phase == Phase.Countdown) { phase = Phase.Warten; Melde(() => Txt.S("Es ist wieder ein Download offen, warte weiter.", "Another download is open, still waiting.")); }
                 if (Jetzt - zuletztAktiv > MaxWarteStunden * 3600) { Abschluss(() => Txt.S("Seit 6 Stunden kein aktiver Download mehr. Der PC bleibt an.", "No active download for 6 hours. The PC stays on."), false, true); return; }
             }
             else if (!vollGemessen) { }                 // Die übrigen Clients sind noch nicht lange genug gemessen
             else if (fertig.Count == 0) { Abschluss(() => Txt.S("Es wurde kein Download erfolgreich abgeschlossen. Der PC bleibt an.", "No download finished successfully. The PC stays on."), false, true); return; }
             else if (phase == Phase.Warten)
             {
-                if (ruheSeit < 0) { ruheSeit = Jetzt; Melde(Txt.S("Alles fertig. Prüfe ", "All done. Watching ") + opt.RuheSekunden + Txt.S(" Sekunden lang, ob weitere Downloads starten.", " seconds for new downloads.")); }
+                if (ruheSeit < 0) { ruheSeit = Jetzt; int ruhe = opt.RuheSekunden; Melde(() => Txt.S("Alles fertig. Prüfe ", "All done. Watching ") + ruhe + Txt.S(" Sekunden lang, ob weitere Downloads starten.", " seconds for new downloads.")); }
                 if (Jetzt - ruheSeit >= opt.RuheSekunden)
                 {
                     if (opt.Aktion == Aktion.Nichts) { Abschluss(() => Txt.S("Alle Downloads sind fertig.", "All downloads are finished."), true, true); return; }
@@ -291,11 +291,11 @@ namespace DownloadWaechter
                 if (a.Client != "Steam" && fehler.ContainsKey("Aktivitaet")) s = Status.NichtLesbar;
                 if (s == Status.Fertig)
                 {
-                    if (fertig.Add(key)) Melde(Txt.S("Fertig: ", "Finished: ") + a.Client + (a.Id == "*" ? "" : ": " + a.Name));
+                    if (fertig.Add(key)) Melde(() => Txt.S("Fertig: ", "Finished: ") + a.Client + (a.Id == "*" ? "" : ": " + a.Name));
                 }
                 else if (s == Status.Abgebrochen)
                 {
-                    Melde(Txt.S("Abgebrochen oder entfernt: ", "Cancelled or removed: ") + a.Client + ": " + (a.Id == "*" ? Txt.S("Client beendet, Ergebnis unklar", "client closed, result unknown") : a.Name));
+                    Melde(() => Txt.S("Abgebrochen oder entfernt: ", "Cancelled or removed: ") + a.Client + ": " + (a.Id == "*" ? Txt.S("Client beendet, Ergebnis unklar", "client closed, result unknown") : a.Name));
                     beobachtet.Remove(key); fertig.Remove(key);
                     // Die Schreibaktivität gehörte zu diesem Download und zählt nicht als Erfolg
                     if (!beobachtet.Values.Any(b => b.Client == a.Client && b.Id != "*"))
@@ -333,19 +333,19 @@ namespace DownloadWaechter
         }
 
         void Abschluss(Func<string> text, bool erfolg, bool regulaer) { Aufraeumen(regulaer); Ende(text, erfolg); Zeige(new List<Auftrag>()); naechsteDirekt = naechsteDateien = 0; }
-        void Ende(Func<string> text, bool erfolg) { Melde(text()); var b = Beendet; if (b != null) b(text, erfolg); }
+        void Ende(Func<string> text, bool erfolg) { Melde(text); var b = Beendet; if (b != null) b(text, erfolg); }
 
         void Aufraeumen(bool regulaer)
         {
             phase = Phase.Vorschau;
             ruheSeit = -1;
             if (!opt.Test) Win.SetThreadExecutionState(0x80000000);
-            try { PlanZurueck(regulaer); } catch (Exception e) { Melde(Txt.S("Energieplan: ", "Power plan: ") + e.Message); }
+            try { PlanZurueck(regulaer); } catch (Exception e) { Melde(() => Txt.S("Energieplan: ", "Power plan: ") + e.Message); }
         }
 
         void Ausfuehren(Aktion a)
         {
-            if (opt.Test) { Melde(Txt.S("Testlauf: ", "Test run: ") + (a == Aktion.Herunterfahren ? Txt.S("Herunterfahren", "shutdown") : Txt.S("Energiesparmodus", "sleep")) + Txt.S(" wurde nicht ausgeführt.", " was not carried out.")); return; }
+            if (opt.Test) { Melde(() => Txt.S("Testlauf: ", "Test run: ") + (a == Aktion.Herunterfahren ? Txt.S("Herunterfahren", "shutdown") : Txt.S("Energiesparmodus", "sleep")) + Txt.S(" wurde nicht ausgeführt.", " was not carried out.")); return; }
             if (a == Aktion.Energiesparen)
             {
                 if (!Win.SetSuspendState(false, false, false)) Ende(() => Txt.S("Windows hat den Energiesparmodus abgelehnt.", "Windows refused to go to sleep."), false);
@@ -354,7 +354,7 @@ namespace DownloadWaechter
             // Kein /t über 0: Das würde /f einschließen und Programme zwangsweise beenden
             int code = Shutdown(opt.Erzwingen);
             // 1271 = ERROR_MACHINE_LOCKED: Gesperrt fährt Windows nur mit /f herunter
-            if (code == 1271 && !opt.Erzwingen) { Melde(Txt.S("Der PC ist gesperrt. Das Herunterfahren wird erzwungen.", "The PC is locked. Forcing the shutdown.")); code = Shutdown(true); }
+            if (code == 1271 && !opt.Erzwingen) { Melde(() => Txt.S("Der PC ist gesperrt. Das Herunterfahren wird erzwungen.", "The PC is locked. Forcing the shutdown.")); code = Shutdown(true); }
             if (code != 0) Ende(() => Txt.S("Windows hat das Herunterfahren abgelehnt (Code ", "Windows refused to shut down (code ") + code + ").", false);
         }
 
@@ -401,11 +401,12 @@ namespace DownloadWaechter
             if (opt.Test) return;
             planVorher = Plaene.Aktiv();
             if (planVorher == null || planVorher == Plaene.Sparen) return;
-            if (!Plaene.Alle().Any(p => p.Guid == Plaene.Sparen)) { Melde(Txt.S("Der Energiesparplan ist auf diesem PC nicht vorhanden, der aktuelle Plan bleibt.", "This PC has no power saver plan, keeping the current plan.")); return; }
+            if (!Plaene.Alle().Any(p => p.Guid == Plaene.Sparen)) { Melde(() => Txt.S("Der Energiesparplan ist auf diesem PC nicht vorhanden, der aktuelle Plan bleibt.", "This PC has no power saver plan, keeping the current plan.")); return; }
             try { Directory.CreateDirectory(DatenOrdner); File.WriteAllText(PlanMerker, planVorher.Value.ToString()); }
-            catch (Exception e) { Melde(Txt.S("Der bisherige Energieplan konnte nicht gespeichert werden: ", "The previous power plan could not be saved: ") + e.Message); }
+            catch (Exception e) { Melde(() => Txt.S("Der bisherige Energieplan konnte nicht gespeichert werden: ", "The previous power plan could not be saved: ") + e.Message); }
             planGewechselt = Plaene.Setze(Plaene.Sparen);
-            Melde(planGewechselt ? Txt.S("Energieplan aktiv: ", "Active power plan: ") + Plaene.Name(Plaene.Sparen) : Txt.S("Der Energieplan konnte nicht umgeschaltet werden.", "The power plan could not be changed."));
+            bool um = planGewechselt; string plan = Plaene.Name(Plaene.Sparen);
+            Melde(() => um ? Txt.S("Energieplan aktiv: ", "Active power plan: ") + plan : Txt.S("Der Energieplan konnte nicht umgeschaltet werden.", "The power plan could not be changed."));
             if (!planGewechselt) File.Delete(PlanMerker);
         }
 
@@ -420,7 +421,8 @@ namespace DownloadWaechter
             if (aktiv != ziel && (ziel != planVorher.Value || (planGewechselt && aktiv == Plaene.Sparen)))
             {
                 erledigt = Plaene.Setze(ziel);
-                Melde(erledigt ? Txt.S("Energieplan aktiv: ", "Active power plan: ") + Plaene.Name(ziel) : Txt.S("Der Energieplan konnte nicht zurückgestellt werden.", "The power plan could not be restored."));
+                string plan = Plaene.Name(ziel);
+                Melde(() => erledigt ? Txt.S("Energieplan aktiv: ", "Active power plan: ") + plan : Txt.S("Der Energieplan konnte nicht zurückgestellt werden.", "The power plan could not be restored."));
             }
             if (planGewechselt && erledigt) File.Delete(PlanMerker);
             planVorher = null; planGewechselt = false;
@@ -433,7 +435,8 @@ namespace DownloadWaechter
             if (Guid.TryParse(File.ReadAllText(PlanMerker).Trim(), out alt) && Plaene.Aktiv() == Plaene.Sparen && Plaene.Alle().Any(p => p.Guid == alt))
             {
                 if (!Plaene.Setze(alt)) return;
-                Melde(Txt.S("Der letzte Lauf wurde nicht sauber beendet, Energieplan wiederhergestellt: ", "The last run did not end cleanly, power plan restored: ") + Plaene.Name(alt));
+                string plan = Plaene.Name(alt);
+                Melde(() => Txt.S("Der letzte Lauf wurde nicht sauber beendet, Energieplan wiederhergestellt: ", "The last run did not end cleanly, power plan restored: ") + plan);
             }
             File.Delete(PlanMerker);
         }
@@ -620,7 +623,7 @@ namespace DownloadWaechter
                 var t = new DriveInfo(pfad.Substring(0, 1)).DriveType;
                 if (t == DriveType.Fixed || t == DriveType.Removable) return true;
             }
-            if (gemeldet.Add(pfad)) Melde(Txt.S("Übersprungen, kein lokaler Pfad: ", "Skipped, not a local path: ") + Sauber(pfad));
+            if (gemeldet.Add(pfad)) Melde(() => Txt.S("Übersprungen, kein lokaler Pfad: ", "Skipped, not a local path: ") + Sauber(pfad));
             return false;
         }
 
@@ -849,16 +852,17 @@ namespace DownloadWaechter
                         return liste.Cast<object>().Select(o => "" + o).Where(o => o.IndexOf('|') > 0 && Lokal(o.Substring(o.IndexOf('|') + 1))).ToArray();
                 }
                 catch (Exception) { }
-            Melde(Txt.S("Suche EA- und Ubisoft-Spiele auf allen Laufwerken ...", "Searching all drives for EA and Ubisoft games ..."));
+            Melde(() => Txt.S("Suche EA- und Ubisoft-Spiele auf allen Laufwerken ...", "Searching all drives for EA and Ubisoft games ..."));
             double t = Jetzt;
             string[] spiele = Suche.Spiele(laufwerke, 4);
-            Melde(spiele.Length + Txt.S(" Spiele gefunden, ", " games found, ") + (Jetzt - t).ToString("0.0", Txt.Kultur) + Txt.S(" Sekunden", " seconds"));
+            double dauer = Jetzt - t;
+            Melde(() => spiele.Length + Txt.S(" Spiele gefunden, ", " games found, ") + dauer.ToString("0.0", Txt.Kultur) + Txt.S(" Sekunden", " seconds"));
             try
             {
                 Directory.CreateDirectory(DatenOrdner);
                 File.WriteAllText(datei, json.Serialize(new Dictionary<string, object> { { "Laufwerke", kennung }, { "Spiele", spiele } }));
             }
-            catch (Exception e) { Melde(Txt.S("Suchergebnis konnte nicht gespeichert werden: ", "The search result could not be saved: ") + e.Message); }
+            catch (Exception e) { Melde(() => Txt.S("Suchergebnis konnte nicht gespeichert werden: ", "The search result could not be saved: ") + e.Message); }
             return spiele;
         }
     }

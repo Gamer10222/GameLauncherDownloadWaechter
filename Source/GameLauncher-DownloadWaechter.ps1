@@ -5,6 +5,8 @@
     Wartet auf laufende Downloads von Steam, Epic Games, GOG Galaxy, Ubisoft
     Connect, EA app und Xbox-App und fährt den PC danach herunter oder versetzt
     ihn in den Energiesparmodus.
+    English: Waits for running downloads in Steam, Epic Games, GOG Galaxy, Ubisoft
+    Connect, the EA app and the Xbox app, then shuts the PC down or puts it to sleep.
 .DESCRIPTION
     Steam: Status kommt aus den Steam-Dateien. Weil Steam den Fortschritt dort nicht
     laufend speichert, ist er dazwischen geschätzt und mit "ca." markiert.
@@ -20,52 +22,103 @@
 
     Läuft in Windows PowerShell 5.1 und PowerShell 7. Unter PowerShell 7 erledigt
     Windows PowerShell 5.1 im Hintergrund die Xbox-Abfrage.
+
+    Die Ausgabe ist auf deutschem Windows deutsch, sonst englisch. Fest einstellen
+    lässt sie sich mit -Sprache de oder -Sprache en.
+
+    ENGLISH
+    Steam: The status comes from Steam's own files. Steam does not keep saving the
+    progress there, so in between it is an estimate marked "approx.".
+    Xbox: Windows queue plus write activity of Gaming Services and the Xbox app.
+    Epic, Ubisoft and EA: unfinished files plus write activity of the client.
+    GOG Galaxy: write activity of the client only.
+
+    For GOG and Xbox, a finished download cannot be told apart reliably from a
+    stalled one. That is why a longer waiting time applies there.
+
+    Before waiting, the script asks which power plan should apply at the end. After
+    Ctrl+C or an error, the previous plan is restored.
+
+    Runs in Windows PowerShell 5.1 and PowerShell 7. The output is German on German
+    Windows and English everywhere else. Use -Language de or -Language en to choose.
+    Every parameter has an English name, given in its description.
 .PARAMETER Aktion
     Menue (Standard), Herunterfahren, Energiesparen oder Nichts.
+    English: -Action. Menu (default), Shutdown, Sleep or Nothing.
 .PARAMETER Launcher
     Welche Clients geprüft werden. Standard: alle.
+    English: Which clients to check. Default: all.
+.PARAMETER Sprache
+    de oder en. Ohne Angabe entscheidet die Windows-Anzeigesprache.
+    English: -Language. de or en. By default, the Windows display language decides.
 .PARAMETER IntervallSekunden
     Abstand zwischen zwei Prüfungen. So lange dauert beim Start höchstens die
     Messung; sie endet früher, sobald ein Download erkannt ist.
+    English: -IntervalSeconds. Time between two checks, and the longest the
+    measurement at the start can take.
 .PARAMETER RuheSekunden
     So lange muss alles fertig sein, bevor die Aktion startet.
+    English: -QuietSeconds. How long everything must stay finished before the
+    action starts.
 .PARAMETER LeerlaufSekunden
     Alle außer Steam: Erst nach dieser Zeit ohne nennenswerte
     Schreibaktivität gilt der Client als fertig. Standard: 600 Sekunden.
     Ohne Internetverbindung läuft die Zeit nicht.
+    English: -IdleSeconds. All except Steam: a client counts as finished after this
+    long without notable write activity. Default: 600. Paused while offline.
 .PARAMETER SchwelleKBs
     Ab dieser Schreibrate (KB/s) gilt ein Client als aktiv. Bei sehr langsamer
     Leitung verkleinern. Für GOG gilt -SchwelleGogKBs.
+    English: -ThresholdKBs. Write rate (KB/s) from which a client counts as active.
+    Lower it on a very slow connection. GOG uses -GogThresholdKBs.
 .PARAMETER SchwelleGogKBs
     Eigene Schwelle für GOG Galaxy, weil der Client auch ohne Download Daten
     schreibt. Lädt GOG langsamer als 1000 KB/s, den Wert verkleinern.
+    English: -GogThresholdKBs. Separate threshold for GOG Galaxy, which also writes
+    data without a download. Lower it if GOG downloads slower than 1000 KB/s.
 .PARAMETER CountdownSekunden
     Bedenkzeit vor der Aktion; ein Tastendruck bricht ab. Ohne bedienbare
     Konsole (z. B. Aufgabenplanung) startet das Skript nur mit dem Wert 0.
+    English: -CountdownSeconds. Time to cancel by key press before the action.
+    Without an interactive console (e.g. Task Scheduler), only 0 works.
 .PARAMETER EnergieplanDanach
     Energieplan am Ende: Vorheriger, der Name eines Plans oder seine GUID.
     Ohne Angabe fragt das Menü danach; mit -Aktion gilt der vorherige Plan.
+    English: -PowerPlanAfter. Power plan at the end: Previous, a plan name or its
+    GUID. If omitted, the menu asks; with -Action the previous plan applies.
 .PARAMETER MaxWarteStunden
     Beendet das Warten ohne Aktion, wenn so lange nur noch pausierte oder nicht
     lesbare Downloads übrig sind. 0 wartet unbegrenzt.
+    English: -MaxWaitHours. Stops waiting without any action once only paused or
+    unreadable downloads have been left for this long. 0 waits forever.
 .PARAMETER Erzwingen
     Schließt beim Herunterfahren auch Programme mit ungespeicherten Daten.
     Ist der PC gesperrt, geschieht das auch ohne den Schalter, weil Windows das
     Herunterfahren sonst ablehnt.
+    English: -Force. Also closes programs with unsaved data when shutting down. On a
+    locked PC this happens without the switch too, because Windows refuses otherwise.
 .PARAMETER SteamPfad
     Steam-Ordner, falls er nicht automatisch gefunden wird.
+    English: -SteamPath. Steam folder, if it is not found automatically.
 .PARAMETER SpieleOrdner
     Normalerweise nicht nötig: EA- und Ubisoft-Ordner werden auf allen festen
     Laufwerken automatisch gesucht. Nur für Sonderfälle wie Netzlaufwerke.
+    English: -GameFolders. Usually not needed: EA and Ubisoft folders are found on
+    all fixed drives. Only for special cases such as network drives.
 .PARAMETER NeuSuchen
     Durchsucht die Laufwerke sofort neu. Sonst gilt das gespeicherte Ergebnis
     bis zu sieben Tage oder bis sich die Laufwerke ändern.
+    English: -Rescan. Searches the drives again now. Otherwise the saved result is
+    used for up to seven days or until the drives change.
 .PARAMETER NetzwerkErlauben
     Lässt auch Netzwerkpfade aus den Launcher-Dateien zu. Ohne den Schalter werden
     sie übersprungen; -SteamPfad und -SpieleOrdner dürfen immer im Netz liegen.
+    English: -AllowNetwork. Also accepts network paths from the launcher files.
+    They are skipped otherwise; -SteamPath and -GameFolders may always use them.
 .PARAMETER CacheLoeschen
     Löscht die gespeicherte Liste der Spieleordner und beendet das Skript. Sie
     liegt in %LOCALAPPDATA%\GameLauncher-DownloadWaechter.
+    English: -ClearCache. Deletes the saved list of game folders and exits.
 .EXAMPLE
     .\GameLauncher-DownloadWaechter.ps1
     Prüft alle Clients und fragt, was nach den Downloads passieren soll.
@@ -78,31 +131,58 @@
 .EXAMPLE
     .\GameLauncher-DownloadWaechter.ps1 -WhatIf
     Testlauf: ohne Planwechsel, Standby-Sperre, Herunterfahren oder Energiesparmodus.
+.EXAMPLE
+    .\GameLauncher-DownloadWaechter.ps1 -Language en
+    English output: checks all clients and asks what to do after the downloads.
+.EXAMPLE
+    .\GameLauncher-DownloadWaechter.ps1 -Language en -Launcher Steam,Epic -Action Shutdown
+    Checks only Steam and Epic, then shuts down without asking.
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param(
-    [ValidateSet('Menue', 'Herunterfahren', 'Energiesparen', 'Nichts')]
-    [string]$Aktion = 'Menue',
+    [ValidateSet('Menue', 'Herunterfahren', 'Energiesparen', 'Nichts', 'Menu', 'Shutdown', 'Sleep', 'Nothing')]
+    [Alias('Action')][string]$Aktion = 'Menue',
     [ValidateSet('Steam', 'Epic', 'GOG', 'Ubisoft', 'EA', 'Xbox')]
     [string[]]$Launcher = @('Steam', 'Epic', 'GOG', 'Ubisoft', 'EA', 'Xbox'),
-    [ValidateRange(1, 3600)][int]$IntervallSekunden = 15,
-    [ValidateRange(0, 3600)][int]$RuheSekunden = 90,
-    [ValidateRange(1, 7200)][int]$LeerlaufSekunden = 600,
-    [ValidateRange(1, 100000)][int]$SchwelleKBs = 200,
-    [ValidateRange(1, 100000)][int]$SchwelleGogKBs = 1000,
-    [ValidateRange(0, 3600)][int]$CountdownSekunden = 60,
-    [string]$EnergieplanDanach,
-    [ValidateRange(0, 720)][int]$MaxWarteStunden = 6,
-    [switch]$Erzwingen,
-    [string]$SteamPfad,
-    [string[]]$SpieleOrdner = @(),
-    [switch]$NeuSuchen,
-    [switch]$NetzwerkErlauben,
-    [switch]$CacheLoeschen
+    [Alias('IntervalSeconds')][ValidateRange(1, 3600)][int]$IntervallSekunden = 15,
+    [Alias('QuietSeconds')][ValidateRange(0, 3600)][int]$RuheSekunden = 90,
+    [Alias('IdleSeconds')][ValidateRange(1, 7200)][int]$LeerlaufSekunden = 600,
+    [Alias('ThresholdKBs')][ValidateRange(1, 100000)][int]$SchwelleKBs = 200,
+    [Alias('GogThresholdKBs')][ValidateRange(1, 100000)][int]$SchwelleGogKBs = 1000,
+    [Alias('CountdownSeconds')][ValidateRange(0, 3600)][int]$CountdownSekunden = 60,
+    [Alias('PowerPlanAfter')][string]$EnergieplanDanach,
+    [Alias('MaxWaitHours')][ValidateRange(0, 720)][int]$MaxWarteStunden = 6,
+    [Alias('Force')][switch]$Erzwingen,
+    [Alias('SteamPath')][string]$SteamPfad,
+    [Alias('GameFolders')][string[]]$SpieleOrdner = @(),
+    [Alias('Rescan')][switch]$NeuSuchen,
+    [Alias('AllowNetwork')][switch]$NetzwerkErlauben,
+    [Alias('ClearCache')][switch]$CacheLoeschen,
+    [Alias('Language')][ValidateSet('de', 'en')][string]$Sprache
 )
 
 $ErrorActionPreference = 'Stop'
-$Version = '2026-12-29.7'
+$Version = '2026-12-29.8'
+
+# Deutsch und Englisch: Alle Meldungen stehen als Paar im Code. Intern gelten die deutschen Werte.
+$Englisch = $(if ($Sprache) { $Sprache } else { $PSUICulture.Split('-')[0] }) -ne 'de'
+$Kultur   = [Globalization.CultureInfo]::GetCultureInfo($(if ($Englisch) { 'en-US' } else { 'de-DE' }))
+function T([string]$De, [string]$En, [object[]]$Werte) {
+    $text = if ($Englisch) { $En } else { $De }
+    if ($PSBoundParameters.ContainsKey('Werte')) { [string]::Format($Kultur, $text, @($Werte)) } else { $text }
+}
+$StatusEnglisch = @{
+    'Fertig' = 'Finished'; 'Pausiert' = 'Paused'; 'Aktiv' = 'Active'; 'Geplant' = 'Scheduled'; 'Sonstiges' = 'Other'
+    'Fehler' = 'Error'; 'Abgebrochen' = 'Cancelled'; 'Steam läuft nicht' = 'Steam not running'
+    'keine Internetverbindung' = 'no internet connection'; 'gerade nicht lesbar' = 'not readable right now'
+}
+switch ($Aktion) {
+    'Menu'     { $Aktion = 'Menue' }
+    'Shutdown' { $Aktion = 'Herunterfahren' }
+    'Sleep'    { $Aktion = 'Energiesparen' }
+    'Nothing'  { $Aktion = 'Nichts' }
+}
+if ($EnergieplanDanach -eq 'Previous') { $EnergieplanDanach = 'Vorheriger' }
 
 $PlanDownload = 'a1841308-3541-4fab-bc81-f71556f20b4a'  # Energiesparmodus
 
@@ -407,10 +487,10 @@ function Set-Energieplan($Plan) {
     if (-not $PSCmdlet.ShouldProcess($Plan.Name, "powercfg /S $($Plan.Guid)")) { return $false }
     & "$System32\powercfg.exe" /S $Plan.Guid | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        Write-Warning "Energieplan '$($Plan.Name)' konnte nicht aktiviert werden (vorhandene Pläne: powercfg /L)."
+        Write-Warning (T "Energieplan '{0}' konnte nicht aktiviert werden (vorhandene Pläne: powercfg /L)." "Power plan '{0}' could not be activated (available plans: powercfg /L)." $Plan.Name)
         return $false
     }
-    Write-Host "Energieplan aktiv: $($Plan.Name)"
+    Write-Host (T 'Energieplan aktiv: {0}' 'Active power plan: {0}' $Plan.Name)
     return $true
 }
 
@@ -422,7 +502,7 @@ function Restore-Energieplan {
     $plaene = @(Get-Energieplaene)
     $alt = $plaene | Where-Object { $_.Guid -eq $guid } | Select-Object -First 1
     if ($alt -and ($plaene | Where-Object { $_.Aktiv -and $_.Guid -eq $PlanDownload })) {
-        Write-Host 'Der letzte Lauf wurde nicht sauber beendet, stelle den Energieplan wieder her.' -ForegroundColor Yellow
+        Write-Host (T 'Der letzte Lauf wurde nicht sauber beendet, stelle den Energieplan wieder her.' 'The last run did not end cleanly, restoring the power plan.') -ForegroundColor Yellow
         if (-not (Set-Energieplan $alt)) { return }
     }
     Remove-Item -LiteralPath $PlanMerker -ErrorAction SilentlyContinue
@@ -432,12 +512,12 @@ function Read-Energieplan([object[]]$Plaene) {
     $vorher = $Plaene | Where-Object { $_.Aktiv } | Select-Object -First 1
     if (-not $vorher -or $Plaene.Count -lt 2) { return $vorher }
     $liste = @($vorher) + @($Plaene | Where-Object { -not $_.Aktiv })
-    Write-Host "`nWelcher Energieplan soll am Ende gelten?"
+    Write-Host (T "`nWelcher Energieplan soll am Ende gelten?" "`nWhich power plan should apply at the end?")
     for ($i = 0; $i -lt $liste.Count; $i++) {
-        Write-Host ('  [{0}] {1}{2}' -f ($i + 1), $liste[$i].Name, $(if ($i -eq 0) { ' (wie bisher)' }))
+        Write-Host ('  [{0}] {1}{2}' -f ($i + 1), $liste[$i].Name, $(if ($i -eq 0) { T ' (wie bisher)' ' (same as before)' }))
     }
     do {
-        $wahl = (Read-Host 'Auswahl (Eingabetaste = 1)').Trim()
+        $wahl = (Read-Host (T 'Auswahl (Eingabetaste = 1)' 'Choice (Enter = 1)')).Trim()
         if (-not $wahl) { $wahl = '1' }
         $nr = $wahl -as [int]
     } until ($nr -ge 1 -and $nr -le $liste.Count)
@@ -456,7 +536,7 @@ function Test-LokalerPfad([string]$Pfad) {
     }
     if (-not $script:Gemeldet.ContainsKey($Pfad)) {
         $script:Gemeldet[$Pfad] = $true
-        Write-Warning "Übersprungen, kein lokaler Pfad: $($Pfad -replace '\p{C}') (zulassen: -NetzwerkErlauben)"
+        Write-Warning (T 'Übersprungen, kein lokaler Pfad: {0} (zulassen: -NetzwerkErlauben)' 'Skipped, not a local path: {0} (to allow: -AllowNetwork)' ($Pfad -replace '\p{C}'))
     }
     return $false
 }
@@ -491,7 +571,7 @@ function Get-SteamPfad {
             return (Get-Item -LiteralPath $k).FullName
         }
     }
-    if ($SteamPfad) { throw "Kein Steam-Ordner: $SteamPfad" }
+    if ($SteamPfad) { throw (T 'Kein Steam-Ordner: {0}' 'Not a Steam folder: {0}' $SteamPfad) }
 }
 
 function Get-Bibliotheken([string]$Steam) {
@@ -541,7 +621,7 @@ function Get-SteamAuftraege {
             ForEach-Object { Read-Manifest $_.FullName $laeuft }
     })
     # Nur Anzeige: Ein Fehler hier darf die Erkennung nicht stören
-    try { Update-SteamFortschritt $liste } catch { Write-Verbose "Fortschritt nicht geschätzt: $_" }
+    try { Update-SteamFortschritt $liste } catch { Write-Verbose (T 'Fortschritt nicht geschätzt: {0}' 'Progress not estimated: {0}' "$_") }
     $liste
 }
 
@@ -667,7 +747,7 @@ function Wait-Startmessung {
     $ende = $script:LetzteMessung.AddSeconds($IntervallSekunden)
     $anzeigen = try { -not [Console]::IsOutputRedirected } catch { $false }
     while (($rest = ($ende - (Get-Date)).TotalSeconds) -gt 0) {
-        if ($anzeigen) { Write-Host ("`rMesse Schreibaktivität, noch höchstens {0} Sekunden   " -f [math]::Ceiling($rest)) -NoNewline -ForegroundColor DarkGray }
+        if ($anzeigen) { Write-Host (T "`rMesse Schreibaktivität, noch höchstens {0} Sekunden   " "`rMeasuring write activity, at most {0} more seconds   " ([math]::Ceiling($rest))) -NoNewline -ForegroundColor DarkGray }
         Start-Sleep -Milliseconds ([math]::Max(1, [math]::Min(1000, $rest * 1000)))
         try { $m = Get-Messung } catch { continue }
         if (@($m.Summe.Keys | Where-Object { $m.Summe[$_] -ge (Get-Schwelle $_) * $IntervallSekunden }).Count) { break }
@@ -690,12 +770,12 @@ function Get-AktivitaetsAuftrag([string]$Client) {
     if (-not $script:LetzteAktivitaet.ContainsKey($Client)) { return }
     if (Test-KuerzlichAktiv $Client) {
         if ($script:Offline -and $script:Rate[$Client] -lt (Get-Schwelle $Client)) {
-            New-Auftrag $Client '*' 'Client schreibt keine Daten' 'keine Internetverbindung'
+            New-Auftrag $Client '*' (T 'Client schreibt keine Daten' 'client is not writing data') 'keine Internetverbindung'
         } else {
-            New-Auftrag $Client '*' ('Client schreibt Daten, {0:N1} MB/s' -f ($script:Rate[$Client] / 1MB)) 'Aktiv'
+            New-Auftrag $Client '*' (T 'Client schreibt Daten, {0:N1} MB/s' 'client is writing data, {0:N1} MB/s' ($script:Rate[$Client] / 1MB)) 'Aktiv'
         }
     } elseif ($script:ClientLaeuft[$Client]) {
-        New-Auftrag $Client '*' "Client schreibt seit $([math]::Round($LeerlaufSekunden / 60, 1)) Minuten keine Daten mehr" 'Fertig'
+        New-Auftrag $Client '*' (T 'Client schreibt seit {0} Minuten keine Daten mehr' 'client has not written data for {0} minutes' ([math]::Round($LeerlaufSekunden / 60, 1))) 'Fertig'
     }
     # Client beendet: kein Auftrag, gilt damit nicht als Erfolg
 }
@@ -738,7 +818,7 @@ function Get-EpicAuftraege {
         if (-not $unfertig.ContainsKey($id)) { New-Auftrag 'Epic' $id $fertigeSpiele[$id] 'Fertig' }
     }
     # Verschwundene Epic-Downloads gelten dann als "nicht lesbar" statt als abgebrochen
-    if ($defekt.Count) { $script:NichtLesbar['Epic'] = "Datei nicht lesbar: $($defekt -join ', ')" }
+    if ($defekt.Count) { $script:NichtLesbar['Epic'] = T 'Datei nicht lesbar: {0}' 'File not readable: {0}' ($defekt -join ', ') }
 }
 
 function Get-OrdnerAuftraege([string]$Client, [string[]]$Spiele, [scriptblock]$Pruefung) {
@@ -779,7 +859,7 @@ function Find-Spiele {
             $alt = [IO.File]::ReadAllText($datei) | ConvertFrom-Json
             $alter = (Get-Date) - (Get-Item -LiteralPath $datei).LastWriteTime
             if ($alt.Laufwerke -eq $kennung -and $alter.TotalDays -lt 7) {
-                Write-Host 'Spieleordner aus der letzten Suche (neu suchen: -NeuSuchen)' -ForegroundColor DarkGray
+                Write-Host (T 'Spieleordner aus der letzten Suche (neu suchen: -NeuSuchen)' 'Game folders from the last search (search again: -Rescan)') -ForegroundColor DarkGray
                 return $alt.Spiele | Where-Object { Test-LokalerPfad ($_ -replace '^(EA|Ubisoft)\|') }
             }
         } catch { }
@@ -788,15 +868,15 @@ function Find-Spiele {
     $prozesse = @('EA', 'Ubisoft' | Where-Object { $_ -in $Launcher } | ForEach-Object { $ClientProzesse[$_] })
     if (-not $NeuSuchen -and -not (Get-Process -Name $prozesse -ErrorAction SilentlyContinue)) { return }
 
-    Write-Host 'Suche Spieleordner auf allen Laufwerken ...'
+    Write-Host (T 'Suche Spieleordner auf allen Laufwerken ...' 'Searching all drives for game folders ...')
     $uhr = [Diagnostics.Stopwatch]::StartNew()
     $spiele = [DownloadWaechter.Suche]::Spiele($laufwerke, 4)
-    Write-Host ('  {0} Spiele gefunden, {1:N1} Sekunden' -f $spiele.Count, $uhr.Elapsed.TotalSeconds) -ForegroundColor DarkGray
+    Write-Host (T '  {0} Spiele gefunden, {1:N1} Sekunden' '  {0} games found, {1:N1} seconds' $spiele.Count, $uhr.Elapsed.TotalSeconds) -ForegroundColor DarkGray
     if ($WhatIfPreference) { return $spiele }
     try {
         [void][IO.Directory]::CreateDirectory($DatenOrdner)
         [IO.File]::WriteAllText($datei, (@{ Laufwerke = $kennung; Spiele = $spiele } | ConvertTo-Json))
-    } catch { Write-Warning "Suchergebnis konnte nicht gespeichert werden: $_" }
+    } catch { Write-Warning (T 'Suchergebnis konnte nicht gespeichert werden: {0}' 'The search result could not be saved: {0}' "$_") }
     $spiele
 }
 # Liest einen Ordner aus den Einstellungsdateien der Launcher
@@ -875,10 +955,12 @@ function Get-Auftraege {
 }
 
 function Format-Auftrag($A) {
+    $status = if ($Englisch -and $StatusEnglisch.ContainsKey($A.Status)) { $StatusEnglisch[$A.Status] } else { $A.Status }
     if ($A.Gesamt -gt 0) {
-        '{0}: {1}, {5}{2:N1} von {3:N1} GB [{4}]' -f $A.Client, $A.Name, ($A.Geladen / 1GB), ($A.Gesamt / 1GB), $A.Status, $(if ($A.Geschaetzt) { 'ca. ' })
+        $ca = if ($A.Geschaetzt) { T 'ca. ' 'approx. ' } else { '' }
+        T '{0}: {1}, {5}{2:N1} von {3:N1} GB [{4}]' '{0}: {1}, {5}{2:N1} of {3:N1} GB [{4}]' $A.Client, $A.Name, ($A.Geladen / 1GB), ($A.Gesamt / 1GB), $status, $ca
     } else {
-        '{0}: {1} [{2}]' -f $A.Client, $A.Name, $A.Status
+        '{0}: {1} [{2}]' -f $A.Client, $A.Name, $status
     }
 }
 
@@ -902,7 +984,7 @@ function Complete-Startpruefung([object[]]$Auftraege) {
     $script:StartGeprueft = $true
     foreach ($a in $Auftraege | Where-Object { $_.Status -notin 'Aktiv', 'Fertig', 'Sonstiges', 'Abgebrochen' -and -not $beobachtet.ContainsKey($_.Schluessel) }) {
         $script:Ignoriert[$a.Schluessel] = $true
-        Write-Host "Wird nicht abgewartet: $(Format-Auftrag $a)" -ForegroundColor DarkGray
+        Write-Host (T 'Wird nicht abgewartet: {0}' 'Not waiting for: {0}' (Format-Auftrag $a)) -ForegroundColor DarkGray
     }
 }
 
@@ -912,7 +994,7 @@ function Show-Unsicher([object[]]$Aktive) {
     $neu = @($Aktive | Where-Object { $_.Schluessel -in 'GOG|*', 'Xbox|*' -and -not $script:Gemeldet.ContainsKey($_.Schluessel) })
     if (-not $neu.Count) { return }
     foreach ($a in $neu) { $script:Gemeldet[$a.Schluessel] = $true }
-    Write-Warning "$(@($neu | ForEach-Object { $_.Client }) -join ' und '): Das Skript sieht nur, ob Daten geschrieben werden. Ein pausierter oder hängender Download kann als fertig gelten."
+    Write-Warning (T '{0}: Das Skript sieht nur, ob Daten geschrieben werden. Ein pausierter oder hängender Download kann als fertig gelten.' '{0}: The script can only see whether data is being written. A paused or stalled download may count as finished.' (@($neu | ForEach-Object { $_.Client }) -join (T ' und ' ' and ')))
 }
 
 # Prüft alles einmal. Liefert die Zeilen der noch offenen Downloads und ob einer davon aktiv ist.
@@ -946,11 +1028,11 @@ function Update-Beobachtung {
         if ($a.Status -eq 'Fertig') {
             if (-not $fertig.ContainsKey($key)) {
                 $fertig[$key] = $true
-                Write-Host ('{0:HH:mm:ss}  Fertig: {1}: {2}' -f (Get-Date), $a.Client, $a.Name) -ForegroundColor Green
+                Write-Host (T '{0:HH:mm:ss}  Fertig: {1}: {2}' '{0:HH:mm:ss}  Finished: {1}: {2}' (Get-Date), $a.Client, $a.Name) -ForegroundColor Green
             }
         } elseif ($a.Status -eq 'Abgebrochen') {
-            $text = if ($key -like '*|[*]') { 'Client beendet, Ergebnis unklar' } else { $a.Name }
-            Write-Host ('{0:HH:mm:ss}  Abgebrochen oder entfernt: {1}: {2}' -f (Get-Date), $a.Client, $text) -ForegroundColor Yellow
+            $text = if ($key -like '*|[*]') { T 'Client beendet, Ergebnis unklar' 'client closed, result unknown' } else { $a.Name }
+            Write-Host (T '{0:HH:mm:ss}  Abgebrochen oder entfernt: {1}: {2}' '{0:HH:mm:ss}  Cancelled or removed: {1}: {2}' (Get-Date), $a.Client, $text) -ForegroundColor Yellow
             $beobachtet.Remove($key)
             $fertig.Remove($key)
             # Die Schreibaktivität gehörte zu diesem Download und zählt nicht als Erfolg
@@ -966,7 +1048,7 @@ function Update-Beobachtung {
         }
     }
     # Für Steam gibt es keine zweite Prüfung über die Schreibaktivität
-    if ($script:NichtLesbar.ContainsKey('Steam')) { $offen += "Steam kann gerade nicht geprüft werden: $($script:NichtLesbar['Steam'])" }
+    if ($script:NichtLesbar.ContainsKey('Steam')) { $offen += T 'Steam kann gerade nicht geprüft werden: {0}' 'Steam cannot be checked right now: {0}' $script:NichtLesbar['Steam'] }
     [pscustomobject]@{ Offen = $offen; Laeuft = $laeuft }
 }
 
@@ -975,11 +1057,11 @@ function Wait-Countdown([string]$Text) {
     if ($CountdownSekunden -gt 0) {
         # Alte Tastendrücke verwerfen, damit sie nicht sofort abbrechen
         try { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } }
-        catch { if (-not $WhatIfPreference) { Write-Warning 'Die Konsole nimmt keine Tasten an.'; return 'Abbruch' } }
+        catch { if (-not $WhatIfPreference) { Write-Warning (T 'Die Konsole nimmt keine Tasten an.' 'The console does not accept key presses.'); return 'Abbruch' } }
     }
     $naechstePruefung = (Get-Date).AddSeconds($IntervallSekunden)
     for ($i = $CountdownSekunden; $i -gt 0; $i--) {
-        Write-Host ("`r{0} in {1} Sekunden. Beliebige Taste bricht ab.   " -f $Text, $i) -NoNewline -ForegroundColor Yellow
+        Write-Host (T "`r{0} in {1} Sekunden. Beliebige Taste bricht ab.   " "`r{0} in {1} seconds. Press any key to cancel.   " $Text, $i) -NoNewline -ForegroundColor Yellow
         for ($t = 0; $t -lt 10; $t++) {
             try {
                 if ([Console]::KeyAvailable) {
@@ -1013,8 +1095,8 @@ $WhatIfPreference = $merkeWhatIf
 
 if ($CacheLoeschen) {
     $cache = "$DatenOrdner\Spieleordner.json"
-    if (-not (Test-Path -LiteralPath $cache)) { Write-Host 'Es ist keine Liste gespeichert.' }
-    elseif ($PSCmdlet.ShouldProcess($cache, 'Löschen')) { Remove-Item -LiteralPath $cache; Write-Host "Gelöscht: $cache" }
+    if (-not (Test-Path -LiteralPath $cache)) { Write-Host (T 'Es ist keine Liste gespeichert.' 'There is no saved list.') }
+    elseif ($PSCmdlet.ShouldProcess($cache, (T 'Löschen' 'Delete'))) { Remove-Item -LiteralPath $cache; Write-Host (T 'Gelöscht: {0}' 'Deleted: {0}' $cache) }
     return
 }
 
@@ -1029,14 +1111,14 @@ $planVorher = $plaene | Where-Object { $_.Aktiv } | Select-Object -First 1
 $planZiel   = $planVorher
 if ($EnergieplanDanach -and $EnergieplanDanach -ne 'Vorheriger') {
     $planZiel = $plaene | Where-Object { $EnergieplanDanach -in $_.Guid, $_.Name } | Select-Object -First 1
-    if (-not $planZiel) { throw "Energieplan '$EnergieplanDanach' nicht gefunden. Vorhanden: $(@($plaene | ForEach-Object { $_.Name }) -join ', ')" }
+    if (-not $planZiel) { throw (T "Energieplan '{0}' nicht gefunden. Vorhanden: {1}" "Power plan '{0}' not found. Available: {1}" $EnergieplanDanach, (@($plaene | ForEach-Object { $_.Name }) -join ', ')) }
 }
 $konsole = Test-Konsole
 if ($Aktion -in 'Herunterfahren', 'Energiesparen' -and -not $konsole -and $CountdownSekunden -gt 0 -and -not $WhatIfPreference) {
-    throw 'Ohne bedienbare Konsole lässt sich der Countdown nicht abbrechen. Wenn das so gewollt ist: -CountdownSekunden 0.'
+    throw (T 'Ohne bedienbare Konsole lässt sich der Countdown nicht abbrechen. Wenn das so gewollt ist: -CountdownSekunden 0.' 'Without an interactive console, the countdown cannot be cancelled. If that is intended: -CountdownSeconds 0.')
 }
 
-Write-Host "Prüfe $($Launcher -join ', ') ..."
+Write-Host (T 'Prüfe {0} ...' 'Checking {0} ...' ($Launcher -join ', '))
 $beobachtet = @{}
 if ($NeuSuchen -and @($Launcher | Where-Object { $_ -in 'EA', 'Ubisoft' }).Count) { [void]@(Get-SpieleBibliotheken 'EA') }
 $auftraege = @(Get-Auftraege)
@@ -1050,44 +1132,44 @@ if ($messbar -and -not @($auftraege | Where-Object { $_.Status -eq 'Aktiv' }).Co
 $aktiv = @($auftraege | Where-Object Status -eq 'Aktiv')
 
 foreach ($k in $script:NichtLesbar.Keys) {
-    Write-Warning "$k kann nicht geprüft werden: $($script:NichtLesbar[$k])"
+    Write-Warning (T '{0} kann nicht geprüft werden: {1}' '{0} cannot be checked: {1}' $(if ($k -eq 'Aktivitaet') { T 'Schreibaktivität' 'Write activity' } else { $k }), $script:NichtLesbar[$k])
 }
 # Bei einem frühen Treffer läuft die Prüfung der übrigen Clients nach der Auswahl weiter
 if (-not $messbar -or $script:MessDauer -ge $IntervallSekunden - 0.5) { Complete-Startpruefung $auftraege }
 if ($aktiv.Count -eq 0) {
-    Write-Host 'Keine aktiven Downloads gefunden.' -ForegroundColor Green
+    Write-Host (T 'Keine aktiven Downloads gefunden.' 'No active downloads found.') -ForegroundColor Green
     # Messwerte zeigen, damit ein übersehener Download auffällt
     foreach ($c in $Launcher | Where-Object { $script:Rate.ContainsKey($_) }) {
         $laufend = @(Get-Process -Name $ClientProzesse[$c] -ErrorAction SilentlyContinue | ForEach-Object { $_.Name } | Sort-Object -Unique)
         if ($laufend.Count) {
-            Write-Host ('  {0}: {1:N0} KB/s geschrieben, Schwelle {2} KB/s ({3})' -f $c, ($script:Rate[$c] / 1KB), ((Get-Schwelle $c) / 1KB), ($laufend -join ', ')) -ForegroundColor DarkGray
+            Write-Host (T '  {0}: {1:N0} KB/s geschrieben, Schwelle {2} KB/s ({3})' '  {0}: {1:N0} KB/s written, threshold {2} KB/s ({3})' $c, ($script:Rate[$c] / 1KB), ((Get-Schwelle $c) / 1KB), ($laufend -join ', ')) -ForegroundColor DarkGray
         }
     }
     return
 }
 
-Write-Host 'Aktive Downloads:' -ForegroundColor Cyan
+Write-Host (T 'Aktive Downloads:' 'Active downloads:') -ForegroundColor Cyan
 $aktiv | ForEach-Object { Write-Host "  $(Format-Auftrag $_)" }
 
 $kannSchlafen = Test-Energiesparen
 if ($Aktion -eq 'Energiesparen' -and -not $kannSchlafen) {
-    throw 'Dieser PC unterstützt keinen Energiesparmodus (Details: powercfg /A).'
+    throw (T 'Dieser PC unterstützt keinen Energiesparmodus (Details: powercfg /A).' 'This PC does not support sleep (details: powercfg /A).')
 }
 if ($Aktion -eq 'Menue') {
-    Write-Host "`nWas soll nach erfolgreichem Download passieren?"
-    Write-Host '  [1] Herunterfahren'
-    if ($kannSchlafen) { Write-Host '  [2] Energiesparmodus' }
-    else { Write-Host '  [2] Energiesparmodus (auf diesem PC nicht verfügbar)' -ForegroundColor DarkGray }
-    Write-Host '  [3] Nichts, der PC bleibt an'
-    Write-Host '  [0] Abbrechen'
+    Write-Host (T "`nWas soll nach erfolgreichem Download passieren?" "`nWhat should happen after the downloads finish?")
+    Write-Host (T '  [1] Herunterfahren' '  [1] Shut down')
+    if ($kannSchlafen) { Write-Host (T '  [2] Energiesparmodus' '  [2] Sleep') }
+    else { Write-Host (T '  [2] Energiesparmodus (auf diesem PC nicht verfügbar)' '  [2] Sleep (not available on this PC)') -ForegroundColor DarkGray }
+    Write-Host (T '  [3] Nichts, der PC bleibt an' '  [3] Nothing, the PC stays on')
+    Write-Host (T '  [0] Abbrechen' '  [0] Cancel')
     do {
-        $wahl = (Read-Host 'Auswahl').Trim()
+        $wahl = (Read-Host (T 'Auswahl' 'Choice')).Trim()
         $gueltig = $wahl -in '0', '1', '3' -or ($wahl -eq '2' -and $kannSchlafen)
     } until ($gueltig)
     if ($wahl -eq '0') { return }
     $Aktion = @{ '1' = 'Herunterfahren'; '2' = 'Energiesparen'; '3' = 'Nichts' }[$wahl]
     if ($Aktion -ne 'Nichts' -and -not $konsole -and $CountdownSekunden -gt 0 -and -not $WhatIfPreference) {
-        throw 'Diese Konsole nimmt keine einzelnen Tasten an, der Countdown wäre nicht abbrechbar. Bitte in einem normalen PowerShell-Fenster starten.'
+        throw (T 'Diese Konsole nimmt keine einzelnen Tasten an, der Countdown wäre nicht abbrechbar. Bitte in einem normalen PowerShell-Fenster starten.' 'This console does not accept single key presses, so the countdown could not be cancelled. Please use a normal PowerShell window.')
     }
     if (-not $EnergieplanDanach) { $planZiel = Read-Energieplan $plaene }
 }
@@ -1111,16 +1193,16 @@ try {
             try {
                 [void][IO.Directory]::CreateDirectory($DatenOrdner)
                 [IO.File]::WriteAllText($PlanMerker, "$($planVorher.Guid) $PID")
-            } catch { Write-Warning "Der bisherige Energieplan konnte nicht gespeichert werden: $_" }
+            } catch { Write-Warning (T 'Der bisherige Energieplan konnte nicht gespeichert werden: {0}' 'The previous power plan could not be saved: {0}' "$_") }
         }
         $planGewechselt = $true
         $planGewechselt = Set-Energieplan $planSparen
     }
     # Automatischen Standby während des Downloads verhindern (Bildschirm darf ausgehen)
     if (-not $WhatIfPreference -and [DownloadWaechter.Power]::SetThreadExecutionState([uint32]2147483649) -eq 0) {
-        Write-Warning 'Der automatische Standby konnte nicht gesperrt werden.'
+        Write-Warning (T 'Der automatische Standby konnte nicht gesperrt werden.' 'Automatic standby could not be blocked.')
     }
-    Write-Host "`nWarte auf die Downloads. Strg+C beendet das Skript.`n"
+    Write-Host (T "`nWarte auf die Downloads. Strg+C beendet das Skript.`n" "`nWaiting for the downloads. Ctrl+C ends the script.`n")
 
     while ($true) {
         $runde = Update-Beobachtung
@@ -1130,28 +1212,28 @@ try {
             $ruheSeit = $null
             Write-Host ('{0:HH:mm:ss}  {1}' -f (Get-Date), ($runde.Offen -join "`n          "))
             if ($MaxWarteStunden -gt 0 -and ((Get-Date) - $zuletztAktiv).TotalHours -ge $MaxWarteStunden) {
-                Write-Host "Seit $MaxWarteStunden Stunden kein aktiver Download mehr. Beende das Warten, der PC bleibt an." -ForegroundColor Yellow
+                Write-Host (T 'Seit {0} Stunden kein aktiver Download mehr. Beende das Warten, der PC bleibt an.' 'No active download for {0} hours. Waiting ends, the PC stays on.' $MaxWarteStunden) -ForegroundColor Yellow
                 break
             }
         } elseif (-not $script:StartGeprueft) {
             # Die übrigen Clients sind noch nicht lange genug gemessen
         } elseif ($fertig.Count -eq 0) {
-            Write-Host 'Es wurde kein Download erfolgreich abgeschlossen.' -ForegroundColor Yellow
+            Write-Host (T 'Es wurde kein Download erfolgreich abgeschlossen.' 'No download finished successfully.') -ForegroundColor Yellow
             break
         } else {
             if ($null -eq $ruheSeit) {
                 $ruheSeit = Get-Date
-                Write-Host "Alles fertig. Prüfe $RuheSekunden Sekunden lang, ob weitere Downloads starten."
+                Write-Host (T 'Alles fertig. Prüfe {0} Sekunden lang, ob weitere Downloads starten.' 'All done. Watching {0} seconds for new downloads.' $RuheSekunden)
             }
             if (((Get-Date) - $ruheSeit).TotalSeconds -ge $RuheSekunden) {
                 if ($Aktion -eq 'Nichts') { $erfolg = $true; break }
-                $antwort = Wait-Countdown $(if ($Aktion -eq 'Herunterfahren') { 'Herunterfahren' } else { 'Energiesparmodus' })
+                $antwort = Wait-Countdown $(if ($Aktion -eq 'Herunterfahren') { T 'Herunterfahren' 'Shutting down' } else { T 'Energiesparmodus' 'Going to sleep' })
                 if ($antwort -eq 'Ok') { $erfolg = $fertig.Count -gt 0; break }
                 if ($antwort -eq 'Abbruch') {
-                    Write-Host 'Abgebrochen, der PC bleibt an.' -ForegroundColor Yellow
+                    Write-Host (T 'Abgebrochen, der PC bleibt an.' 'Cancelled, the PC stays on.') -ForegroundColor Yellow
                     break
                 }
-                Write-Host 'Es ist wieder ein Download offen, warte weiter.' -ForegroundColor Yellow
+                Write-Host (T 'Es ist wieder ein Download offen, warte weiter.' 'Another download is open, still waiting.') -ForegroundColor Yellow
                 $ruheSeit = $null
             }
         }
@@ -1178,24 +1260,24 @@ if (-not $erfolg) { return }
 
 switch ($Aktion) {
     'Herunterfahren' {
-        if ($PSCmdlet.ShouldProcess('Dieser PC', 'Herunterfahren')) {
+        if ($PSCmdlet.ShouldProcess((T 'Dieser PC' 'This PC'), (T 'Herunterfahren' 'Shut down'))) {
             # Kein /t über 0: Das würde /f einschließen und Programme zwangsweise beenden
             if ($Erzwingen) { & "$System32\shutdown.exe" /s /f /t 0 } else { & "$System32\shutdown.exe" /s /t 0 }
             # 1271 = ERROR_MACHINE_LOCKED: Gesperrt fährt Windows nur mit /f herunter
             if (-not $Erzwingen -and $LASTEXITCODE -eq 1271) {
-                Write-Host 'Der PC ist gesperrt. Das Herunterfahren wird erzwungen.' -ForegroundColor Yellow
+                Write-Host (T 'Der PC ist gesperrt. Das Herunterfahren wird erzwungen.' 'The PC is locked. Forcing the shutdown.') -ForegroundColor Yellow
                 & "$System32\shutdown.exe" /s /f /t 0
             }
-            if ($LASTEXITCODE -ne 0) { Write-Warning "Windows hat das Herunterfahren abgelehnt (Code $LASTEXITCODE)." }
+            if ($LASTEXITCODE -ne 0) { Write-Warning (T 'Windows hat das Herunterfahren abgelehnt (Code {0}).' 'Windows refused to shut down (code {0}).' $LASTEXITCODE) }
         }
     }
     'Energiesparen' {
-        if ($PSCmdlet.ShouldProcess('Dieser PC', 'Energiesparmodus')) {
+        if ($PSCmdlet.ShouldProcess((T 'Dieser PC' 'This PC'), (T 'Energiesparmodus' 'Sleep'))) {
             Add-Type -AssemblyName System.Windows.Forms
             if (-not [System.Windows.Forms.Application]::SetSuspendState('Suspend', $false, $false)) {
-                Write-Warning 'Windows hat den Energiesparmodus abgelehnt.'
+                Write-Warning (T 'Windows hat den Energiesparmodus abgelehnt.' 'Windows refused to go to sleep.')
             }
         }
     }
-    'Nichts' { Write-Host 'Alle Downloads sind fertig.' -ForegroundColor Green }
+    'Nichts' { Write-Host (T 'Alle Downloads sind fertig.' 'All downloads are finished.') -ForegroundColor Green }
 }

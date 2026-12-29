@@ -21,8 +21,8 @@ using System.Windows.Threading;
 
 [assembly: AssemblyTitle("Download-Wächter")]
 [assembly: AssemblyProduct("GameLauncher-DownloadWaechter")]
-[assembly: AssemblyVersion("1.1.1.0")]
-[assembly: AssemblyFileVersion("1.1.1.0")]
+[assembly: AssemblyVersion("1.1.2.0")]
+[assembly: AssemblyFileVersion("1.1.2.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace DownloadWaechter
@@ -63,6 +63,7 @@ namespace DownloadWaechter
         double countdownBis;
         string sprache = "";                            // Eigene Wahl; leer = Windows-Anzeigesprache
         List<Action> festeTexte;
+        readonly List<KeyValuePair<DateTime, Func<string>>> verlauf = new List<KeyValuePair<DateTime, Func<string>>>();
         string planVorher;
         readonly Stopwatch uhr = Stopwatch.StartNew();
         readonly DispatcherTimer takt = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
@@ -168,6 +169,7 @@ namespace DownloadWaechter
         {
             bool vorher = laden; laden = true;
             foreach (var t in festeTexte) t();
+            ZeigeVerlauf();
             F<RadioButton>(Txt.Englisch ? "SprEn" : "SprDe").IsChecked = true;
             foreach (var k in kacheln) AutomationProperties.SetName(k.Value.Wahl, Txt.Englisch ? "Monitor " + k.Key : k.Key + " überwachen");
             if (!kannSchlafen) F<RadioButton>("AktSparen").ToolTip = Txt.S("Dieser PC unterstützt keinen Energiesparmodus.", "This PC does not support sleep.");
@@ -240,7 +242,7 @@ namespace DownloadWaechter
             var o = Lesen();
             if (o == null) return;
             try { Directory.CreateDirectory(Kern.DatenOrdner); File.WriteAllText(EinstellungsDatei, new JavaScriptSerializer().Serialize(o)); }
-            catch (Exception e) { Verlauf(Txt.S("Einstellungen konnten nicht gespeichert werden: ", "Settings could not be saved: ") + e.Message); }
+            catch (Exception e) { Verlauf(() => Txt.S("Einstellungen konnten nicht gespeichert werden: ", "Settings could not be saved: ") + e.Message); }
         }
 
         void Geaendert()
@@ -267,11 +269,18 @@ namespace DownloadWaechter
             if (letzter != null) Zeige(letzter);
         }
 
-        void Verlauf(string text)
+        void Verlauf(Func<string> text)
+        {
+            verlauf.Add(new KeyValuePair<DateTime, Func<string>>(DateTime.Now, text));
+            if (verlauf.Count > 500) verlauf.RemoveRange(0, 250);
+            ZeigeVerlauf();
+        }
+
+        // Baut den Verlauf neu auf, damit auch ältere Einträge die Sprache wechseln
+        void ZeigeVerlauf()
         {
             var t = F<TextBox>("VerlaufText");
-            if (t.LineCount > 500) t.Clear();
-            t.AppendText((t.Text == "" ? "" : "\r\n") + DateTime.Now.ToString("HH:mm:ss") + "  " + text);
+            t.Text = string.Join("\r\n", verlauf.Select(v => v.Key.ToString("HH:mm:ss") + "  " + v.Value()));
             t.ScrollToEnd();
         }
 
