@@ -2,7 +2,9 @@
 # Aufruf: powershell -ExecutionPolicy Bypass -File .\Build.ps1
 $ErrorActionPreference = 'Stop'
 $net = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319"
-$exe = "$PSScriptRoot\GameLauncher-DownloadWaechter.exe"
+$bin = Join-Path (Split-Path $PSScriptRoot) 'bin'
+$exe = "$bin\GameLauncher-DownloadWaechter.exe"
+[void][IO.Directory]::CreateDirectory($bin)
 
 # Symbol zeichnen: Pfeil nach unten auf Ablage
 Add-Type -AssemblyName System.Drawing

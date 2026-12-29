@@ -1,0 +1,18 @@
+# Im Hauptordner erst einmal alles ignorieren ...
+/*
+
+# ... und nur das Projekt wieder erlauben
+!/.gitignore
+!/README.md
+!/README.en.md
+!/LICENSE
+!/bin/
+!/source/
+
+# In bin nur die EXE
+/bin/*
+!/bin/GameLauncher-DownloadWaechter.exe
+
+# Erzeugt Build.ps1 bei jedem Lauf neu
+/source/App.ico
+/source/App.manifest
