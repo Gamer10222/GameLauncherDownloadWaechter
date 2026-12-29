@@ -48,7 +48,7 @@ $argumente = @('/nologo', '/target:winexe', '/platform:anycpu', '/optimize+', '/
     "/resource:$PSScriptRoot\Fenster.xaml,Fenster.xaml", "/resource:$PSScriptRoot\App.ico,App.ico",
     "/lib:$net\WPF", '/r:PresentationFramework.dll', '/r:PresentationCore.dll', '/r:WindowsBase.dll', '/r:System.Xaml.dll',
     '/r:UIAutomationTypes.dll', '/r:System.dll', '/r:System.Core.dll', '/r:Microsoft.CSharp.dll', '/r:System.Management.dll', '/r:System.Web.Extensions.dll',
-    "$PSScriptRoot\Kern.cs", "$PSScriptRoot\Programm.cs")
+    "$PSScriptRoot\Sprache.cs", "$PSScriptRoot\Fortschritt.cs", "$PSScriptRoot\Kern.cs", "$PSScriptRoot\Programm.cs")
 & "$net\csc.exe" $argumente
 if ($LASTEXITCODE -ne 0) { throw "Kompilieren fehlgeschlagen ($LASTEXITCODE)" }
 Get-Item $exe | Select-Object Name, Length

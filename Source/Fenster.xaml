@@ -71,9 +71,10 @@
     </Style>
 
     <Style TargetType="RadioButton">
+      <Setter Property="Padding" Value="8,10"/>
       <Setter Property="Foreground" Value="{StaticResource Text}"/><Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/><Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
-        <Border x:Name="B" Background="#262A33" BorderBrush="#343944" BorderThickness="1.5" CornerRadius="6" Padding="8,10">
+        <Border x:Name="B" Background="#262A33" BorderBrush="#343944" BorderThickness="1.5" CornerRadius="6" Padding="{TemplateBinding Padding}">
           <ContentPresenter HorizontalAlignment="Center"/>
         </Border>
         <ControlTemplate.Triggers>
@@ -142,6 +143,10 @@
     <ScrollViewer x:Name="Inhalt" VerticalScrollBarVisibility="Auto">
       <StackPanel Margin="20,18,20,20">
         <DockPanel Margin="0,0,0,16">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
+            <RadioButton x:Name="SprDe" Content="DE" GroupName="S" Padding="8,3" FontSize="13" ToolTip="Deutsch" AutomationProperties.Name="Deutsch"/>
+            <RadioButton x:Name="SprEn" Content="EN" GroupName="S" Padding="8,3" FontSize="13" Margin="4,0,0,0" ToolTip="English" AutomationProperties.Name="English"/>
+          </StackPanel>
           <Border x:Name="TestMarke" DockPanel.Dock="Right" Background="#4A3A16" CornerRadius="5" Padding="9,4" VerticalAlignment="Top" Visibility="Collapsed">
             <TextBlock Text="Testlauf" Foreground="{StaticResource Gelb}" FontSize="13"/>
           </Border>
@@ -186,6 +191,7 @@
               <TextBlock Text="Energieplan danach" VerticalAlignment="Center" Margin="0,0,14,0"/>
               <ComboBox x:Name="PlanWahl" Grid.Column="1" AutomationProperties.Name="Energieplan danach"/>
             </Grid>
+            <TextBlock x:Name="Sperrhinweis" Foreground="{StaticResource Gelb}" FontSize="13" TextWrapping="Wrap" Margin="0,12,0,0" Visibility="Collapsed"/>
             <TextBlock x:Name="Warnung" Foreground="{StaticResource Gelb}" FontSize="13" TextWrapping="Wrap" Margin="0,12,0,0" Visibility="Collapsed"/>
           </StackPanel>
         </Border>

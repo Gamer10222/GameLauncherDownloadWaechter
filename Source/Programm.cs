@@ -21,8 +21,8 @@ using System.Windows.Threading;
 
 [assembly: AssemblyTitle("Download-Wächter")]
 [assembly: AssemblyProduct("GameLauncher-DownloadWaechter")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.1.0")]
+[assembly: AssemblyFileVersion("1.1.1.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace DownloadWaechter
@@ -57,10 +57,13 @@ namespace DownloadWaechter
         Schnappschuss letzter;
         Phase phase = Phase.Vorschau;
         bool laden = true, sitzungEndet, warteAufStart;
-        string ergebnis;                                // Ergebnis der letzten Überwachung
+        Func<string> ergebnis;                                // Ergebnis der letzten Überwachung
         bool ergebnisGut;
         DateTime ergebnisZeit;
         double countdownBis;
+        string sprache = "";                            // Eigene Wahl; leer = Windows-Anzeigesprache
+        List<Action> festeTexte;
+        string planVorher;
         readonly Stopwatch uhr = Stopwatch.StartNew();
         readonly DispatcherTimer takt = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
 
@@ -74,8 +77,15 @@ namespace DownloadWaechter
                 Fenster.Icon = BitmapFrame.Create(s, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
             Fenster.MaxHeight = SystemParameters.WorkArea.Height;
 
+            var gespeichert = Gespeichert();
+            sprache = gespeichert.Sprache;
+            Txt.Setze(sprache);
             foreach (string c in Kern.AlleClients) BaueKachel(c);
-            Laden();
+            Laden(gespeichert);
+            festeTexte = Txt.Sammle(Fenster);
+            Uebersetze();
+            F<RadioButton>("SprDe").Checked += (s, e) => Sprachwahl("de");
+            F<RadioButton>("SprEn").Checked += (s, e) => Sprachwahl("en");
             kern = new Kern(Lesen());
             kern.Neu += s => Fenster.Dispatcher.BeginInvoke(new Action(() => Zeige(s)));
             kern.Meldung += t => Fenster.Dispatcher.BeginInvoke(new Action(() => Verlauf(t)));
@@ -101,7 +111,7 @@ namespace DownloadWaechter
             Fenster.Closing += (s, e) =>
             {
                 if (phase != Phase.Vorschau && !sitzungEndet &&
-                    MessageBox.Show(Fenster, "Die Überwachung läuft noch. Wenn du das Fenster schließt, bleibt der PC nach den Downloads an.\n\nTrotzdem schließen?", "Download-Wächter", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) { e.Cancel = true; return; }
+                    MessageBox.Show(Fenster, Txt.S("Die Überwachung läuft noch. Wenn du das Fenster schließt, bleibt der PC nach den Downloads an.\n\nTrotzdem schließen?", "Monitoring is still running. If you close this window, the PC stays on after the downloads.\n\nClose anyway?"), Txt.S("Download-Wächter", "Download Watcher"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) { e.Cancel = true; return; }
                 Speichern();
                 kern.Schliessen();
             };
@@ -117,7 +127,7 @@ namespace DownloadWaechter
             var k = new Kachel
             {
                 Punkt = new Ellipse { Width = 8, Height = 8, Fill = Grau, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center },
-                Stand = new TextBlock { Text = "wird geprüft", Foreground = Leise, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis }
+                Stand = new TextBlock { Text = Txt.S("wird geprüft", "checking"), Foreground = Leise, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis }
             };
             var unten = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 0) };
             unten.Children.Add(k.Punkt); unten.Children.Add(k.Stand);
@@ -125,7 +135,6 @@ namespace DownloadWaechter
             inhalt.Children.Add(new TextBlock { Text = c == "EA" ? "EA app" : c == "Epic" ? "Epic Games" : c == "GOG" ? "GOG Galaxy" : c == "Ubisoft" ? "Ubisoft Connect" : c, FontWeight = FontWeights.SemiBold });
             inhalt.Children.Add(unten);
             k.Wahl = new CheckBox { Content = inhalt, IsChecked = true };
-            AutomationProperties.SetName(k.Wahl, c + " überwachen");
             k.Wahl.Checked += (s, e) => Geaendert(); k.Wahl.Unchecked += (s, e) => Geaendert();
             kacheln[c] = k;
             F<UniformGrid>("Clients").Children.Add(new Border { Background = Pinsel("#1E2128"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10, 10, 10), Margin = new Thickness(4), Child = k.Wahl });
@@ -133,11 +142,47 @@ namespace DownloadWaechter
 
         // --- Einstellungen ---------------------------------------------------
 
-        void Laden()
+        static Optionen Gespeichert()
         {
-            var o = new Optionen();
-            try { if (File.Exists(EinstellungsDatei)) o = new JavaScriptSerializer().Deserialize<Optionen>(File.ReadAllText(EinstellungsDatei)) ?? o; }
-            catch (Exception) { o = new Optionen(); }
+            Optionen o = null;
+            try { if (File.Exists(EinstellungsDatei)) o = new JavaScriptSerializer().Deserialize<Optionen>(File.ReadAllText(EinstellungsDatei)); }
+            catch (Exception) { }
+            o = o ?? new Optionen();
+            if (o.Sprache != "de" && o.Sprache != "en") o.Sprache = "";
+            return o;
+        }
+
+        void Sprachwahl(string s)
+        {
+            if (laden) return;
+            sprache = s;
+            Txt.Setze(s);
+            Uebersetze();
+            Speichern();
+            Geaendert();
+            kern.Auffrischen();
+        }
+
+        // Alle Texte, die Zeige() nicht bei jeder Prüfung neu setzt
+        void Uebersetze()
+        {
+            bool vorher = laden; laden = true;
+            foreach (var t in festeTexte) t();
+            F<RadioButton>(Txt.Englisch ? "SprEn" : "SprDe").IsChecked = true;
+            foreach (var k in kacheln) AutomationProperties.SetName(k.Value.Wahl, Txt.Englisch ? "Monitor " + k.Key : k.Key + " überwachen");
+            if (!kannSchlafen) F<RadioButton>("AktSparen").ToolTip = Txt.S("Dieser PC unterstützt keinen Energiesparmodus.", "This PC does not support sleep.");
+            var wahl = F<ComboBox>("PlanWahl");
+            var aktiv = Plaene.Aktiv();
+            // Während der Überwachung ist der Sparplan aktiv, dann den bisherigen Namen behalten
+            if (phase == Phase.Vorschau || planVorher == null) planVorher = aktiv != null ? " (" + Plaene.Name(aktiv.Value) + ")" : "";
+            int i = wahl.SelectedIndex;
+            ((ComboBoxItem)wahl.Items[0]).Content = Txt.S("Wie bisher", "Same as before") + planVorher;
+            wahl.SelectedIndex = -1; wahl.SelectedIndex = i;    // Sonst zeigt das Feld weiter den alten Text
+            laden = vorher;
+        }
+
+        void Laden(Optionen o)
+        {
             F<TextBox>("FLeerlauf").Text = "" + o.LeerlaufSekunden / 60;
             F<TextBox>("FSchwelle").Text = "" + o.SchwelleKBs;
             F<TextBox>("FGog").Text = "" + o.SchwelleGogKBs;
@@ -150,12 +195,11 @@ namespace DownloadWaechter
             foreach (var k in kacheln) k.Value.Wahl.IsChecked = o.Clients == null || o.Clients.Count == 0 || o.Clients.Contains(k.Key);
 
             var sparen = F<RadioButton>("AktSparen");
-            if (!kannSchlafen) { sparen.IsEnabled = false; sparen.ToolTip = "Dieser PC unterstützt keinen Energiesparmodus."; }
+            if (!kannSchlafen) sparen.IsEnabled = false;
             F<RadioButton>(o.Aktion == Aktion.Nichts ? "AktNichts" : o.Aktion == Aktion.Energiesparen && kannSchlafen ? "AktSparen" : "AktHerunter").IsChecked = true;
 
             var wahl = F<ComboBox>("PlanWahl");
-            var aktiv = Plaene.Aktiv();
-            wahl.Items.Add(new ComboBoxItem { Content = "Wie bisher" + (aktiv != null ? " (" + Plaene.Name(aktiv.Value) + ")" : ""), Tag = "" });
+            wahl.Items.Add(new ComboBoxItem { Tag = "" });      // Text setzt Uebersetze()
             foreach (var p in Plaene.Alle()) wahl.Items.Add(new ComboBoxItem { Content = p.Name, Tag = p.Guid.ToString() });
             wahl.SelectedItem = wahl.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == (o.PlanDanach ?? "")) ?? wahl.Items[0];
         }
@@ -172,11 +216,11 @@ namespace DownloadWaechter
         {
             int leerlauf, schwelle, gog, ruhe, countdown;
             string f = null;
-            if (!Zahl(F<TextBox>("FLeerlauf"), 1, 120, out leerlauf)) f = "Fertig nach: 1 bis 120 Minuten.";
-            if (!Zahl(F<TextBox>("FSchwelle"), 1, 100000, out schwelle)) f = "Mindestrate: 1 bis 100000 KB/s.";
-            if (!Zahl(F<TextBox>("FGog"), 1, 100000, out gog)) f = "Mindestrate für GOG: 1 bis 100000 KB/s.";
-            if (!Zahl(F<TextBox>("FRuhe"), 0, 3600, out ruhe)) f = "Warten auf neue Downloads: 0 bis 3600 Sekunden.";
-            if (!Zahl(F<TextBox>("FCountdown"), 5, 3600, out countdown)) f = "Countdown: 5 bis 3600 Sekunden.";
+            if (!Zahl(F<TextBox>("FLeerlauf"), 1, 120, out leerlauf)) f = Txt.S("Fertig nach: 1 bis 120 Minuten.", "Finished after: 1 to 120 minutes.");
+            if (!Zahl(F<TextBox>("FSchwelle"), 1, 100000, out schwelle)) f = Txt.S("Mindestrate: 1 bis 100000 KB/s.", "Minimum rate: 1 to 100000 KB/s.");
+            if (!Zahl(F<TextBox>("FGog"), 1, 100000, out gog)) f = Txt.S("Mindestrate für GOG: 1 bis 100000 KB/s.", "Minimum rate for GOG: 1 to 100000 KB/s.");
+            if (!Zahl(F<TextBox>("FRuhe"), 0, 3600, out ruhe)) f = Txt.S("Warten auf neue Downloads: 0 bis 3600 Sekunden.", "Wait for new downloads: 0 to 3600 seconds.");
+            if (!Zahl(F<TextBox>("FCountdown"), 5, 3600, out countdown)) f = Txt.S("Countdown: 5 bis 3600 Sekunden.", "Countdown: 5 to 3600 seconds.");
             var t = F<TextBlock>("FeldFehler");
             t.Text = f ?? ""; t.Visibility = f == null ? Visibility.Collapsed : Visibility.Visible;
             if (f != null) return laden ? new Optionen() : null;
@@ -186,7 +230,7 @@ namespace DownloadWaechter
                 Aktion = F<RadioButton>("AktNichts").IsChecked == true ? Aktion.Nichts : F<RadioButton>("AktSparen").IsChecked == true ? Aktion.Energiesparen : Aktion.Herunterfahren,
                 PlanDanach = (string)((ComboBoxItem)F<ComboBox>("PlanWahl").SelectedItem).Tag,
                 Erzwingen = F<CheckBox>("CErzwingen").IsChecked == true, Test = F<CheckBox>("CTest").IsChecked == true,
-                Ordner = F<TextBox>("FOrdner").Text.Trim(),
+                Ordner = F<TextBox>("FOrdner").Text.Trim(), Sprache = sprache,
                 Clients = kacheln.Where(k => k.Value.Wahl.IsChecked == true).Select(k => k.Key).ToList()
             };
         }
@@ -196,7 +240,7 @@ namespace DownloadWaechter
             var o = Lesen();
             if (o == null) return;
             try { Directory.CreateDirectory(Kern.DatenOrdner); File.WriteAllText(EinstellungsDatei, new JavaScriptSerializer().Serialize(o)); }
-            catch (Exception e) { Verlauf("Einstellungen konnten nicht gespeichert werden: " + e.Message); }
+            catch (Exception e) { Verlauf(Txt.S("Einstellungen konnten nicht gespeichert werden: ", "Settings could not be saved: ") + e.Message); }
         }
 
         void Geaendert()
@@ -204,6 +248,11 @@ namespace DownloadWaechter
             if (laden) return;
             var o = Lesen();
             if (o != null && phase == Phase.Vorschau) kern.Einstellen(o);
+            var h = F<TextBlock>("Sperrhinweis");
+            h.Visibility = F<RadioButton>("AktHerunter").IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            h.Text = F<CheckBox>("CErzwingen").IsChecked == true
+                ? Txt.S("Das Herunterfahren wird immer erzwungen. Nicht gespeicherte Daten in offenen Programmen gehen dabei verloren.", "Shutdown is always forced. Unsaved data in open programs will be lost.")
+                : Txt.S("Ist der PC gesperrt, wird das Herunterfahren erzwungen. Nicht gespeicherte Daten in offenen Programmen gehen dann verloren.", "If the PC is locked, shutdown is forced. Unsaved data in open programs will then be lost.");
             if (letzter != null) Zeige(letzter);
         }
 
@@ -228,8 +277,8 @@ namespace DownloadWaechter
 
         // --- Anzeige ---------------------------------------------------------
 
-        static string Groesse(long b) { return b >= 1L << 30 ? (b / 1073741824.0).ToString("0.0") + " GB" : (b / 1048576.0).ToString("0") + " MB"; }
-        static string Tempo(double r) { return (r / 1048576.0).ToString("0.0") + " MB/s"; }
+        static string Groesse(long b) { return b >= 1L << 30 ? (b / 1073741824.0).ToString("0.0", Txt.Kultur) + " GB" : (b / 1048576.0).ToString("0") + " MB"; }
+        static string Tempo(double r) { return (r / 1048576.0).ToString("0.0", Txt.Kultur) + " MB/s"; }
 
         public void Zeige(Schnappschuss s)
         {
@@ -244,7 +293,7 @@ namespace DownloadWaechter
                 var k = kacheln[c.Name];
                 bool an = k.Wahl.IsChecked == true;
                 bool schreibt = c.Name != "Steam" && c.Rate >= grenzen.Schwelle(c.Name) && c.Aktiv;
-                k.Stand.Text = !an ? "nicht überwacht" : c.Fehler != null ? "nicht lesbar" : schreibt ? "lädt, " + Tempo(c.Rate) : c.Aktiv ? (c.Name == "Steam" ? "lädt" : "gerade ruhig") : c.Laeuft ? "kein Download" : "läuft nicht";
+                k.Stand.Text = !an ? Txt.S("nicht überwacht", "not monitored") : c.Fehler != null ? Txt.S("nicht lesbar", "not readable") : schreibt ? Txt.S("lädt, ", "active, ") + Tempo(c.Rate) : c.Aktiv ? (c.Name == "Steam" ? Txt.S("lädt", "active") : Txt.S("gerade ruhig", "quiet right now")) : c.Laeuft ? Txt.S("kein Download", "no download") : Txt.S("läuft nicht", "not running");
                 k.Punkt.Fill = !an ? Grau : c.Fehler != null ? Rot : c.Aktiv ? Gruen : c.Laeuft ? Leise : Grau;
                 k.Wahl.ToolTip = an && c.Fehler != null ? c.Fehler : null;
             }
@@ -256,14 +305,14 @@ namespace DownloadWaechter
                 var z = new Zeile { Name = a.Name, NameFarbe = dabei ? Text : Leise, Balken = Visibility.Collapsed };
                 switch (a.Status)
                 {
-                    case Status.Aktiv: z.Rechts = a.Hinweis != null ? "Ruhig" : "Lädt"; z.Farbe = a.Hinweis != null ? Gelb : Gruen; break;
-                    case Status.Fertig: z.Rechts = "Fertig"; z.Farbe = Gruen; break;
-                    case Status.Pausiert: z.Rechts = "Pausiert"; z.Farbe = Gelb; break;
-                    case Status.Geplant: z.Rechts = "Geplant"; z.Farbe = Leise; break;
-                    case Status.Fehler: z.Rechts = "Fehler"; z.Farbe = Rot; break;
-                    case Status.KeinInternet: z.Rechts = "Kein Internet"; z.Farbe = Gelb; break;
-                    case Status.ClientAus: z.Rechts = "Steam läuft nicht"; z.Farbe = Gelb; break;
-                    default: z.Rechts = "Nicht lesbar"; z.Farbe = Rot; break;
+                    case Status.Aktiv: z.Rechts = a.Hinweis != null ? Txt.S("Ruhig", "Quiet") : Txt.S("Lädt", "Downloading"); z.Farbe = a.Hinweis != null ? Gelb : Gruen; break;
+                    case Status.Fertig: z.Rechts = Txt.S("Fertig", "Finished"); z.Farbe = Gruen; break;
+                    case Status.Pausiert: z.Rechts = Txt.S("Pausiert", "Paused"); z.Farbe = Gelb; break;
+                    case Status.Geplant: z.Rechts = Txt.S("Geplant", "Scheduled"); z.Farbe = Leise; break;
+                    case Status.Fehler: z.Rechts = Txt.S("Fehler", "Error"); z.Farbe = Rot; break;
+                    case Status.KeinInternet: z.Rechts = Txt.S("Kein Internet", "No internet"); z.Farbe = Gelb; break;
+                    case Status.ClientAus: z.Rechts = Txt.S("Steam läuft nicht", "Steam not running"); z.Farbe = Gelb; break;
+                    default: z.Rechts = Txt.S("Nicht lesbar", "Not readable"); z.Farbe = Rot; break;
                 }
                 var stand = s.Clients.First(c => c.Name == a.Client);
                 var teile = new List<string> { a.Client };
@@ -271,43 +320,43 @@ namespace DownloadWaechter
                 else if (a.Status == Status.Aktiv && a.Client != "Steam" && stand.Rate >= grenzen.Schwelle(a.Client)) teile.Add(Tempo(stand.Rate));
                 if (a.Gesamt > 0 && a.Status != Status.Fertig)
                 {
-                    teile.Add(Groesse(a.Geladen) + " von " + Groesse(a.Gesamt));
+                    teile.Add((a.Geschaetzt ? Txt.S("ca. ", "approx. ") : "") + Groesse(a.Geladen) + Txt.S(" von ", " of ") + Groesse(a.Gesamt));
                     z.Prozent = Math.Min(100, 100.0 * a.Geladen / a.Gesamt); z.Balken = dabei ? Visibility.Visible : Visibility.Collapsed;
                 }
-                if (!dabei) teile.Add("wird nicht abgewartet");
+                if (!dabei) teile.Add(Txt.S("wird nicht abgewartet", "not waited for"));
                 z.Unten = string.Join("  ·  ", teile);
                 zeilen.Add(z);
             }
             F<ItemsControl>("Liste").ItemsSource = zeilen;
             var leer = F<TextBlock>("Leer");
             leer.Visibility = zeilen.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            leer.Text = s.VollGemessen ? "Kein Download gefunden. Starte einen in deinem Launcher, er erscheint hier von selbst." : "Messe Schreibaktivität, das dauert bis zu 15 Sekunden.";
+            leer.Text = s.VollGemessen ? Txt.S("Kein Download gefunden. Starte einen in deinem Launcher, er erscheint hier von selbst.", "No download found. Start one in your launcher and it will show up here.") : Txt.S("Messe Schreibaktivität, das dauert bis zu 15 Sekunden.", "Measuring write activity, this takes up to 15 seconds.");
 
             int aktiv = s.Auftraege.Count(a => a.Status == Status.Aktiv && kacheln[a.Client].Wahl.IsChecked == true);
             bool laeuft = phase != Phase.Vorschau;
-            string aktion = F<RadioButton>("AktNichts").IsChecked == true ? "bleibt der PC an" : F<RadioButton>("AktSparen").IsChecked == true ? "geht der PC in den Energiesparmodus" : "fährt der PC herunter";
+            string aktion = F<RadioButton>("AktNichts").IsChecked == true ? Txt.S("bleibt der PC an", "the PC stays on") : F<RadioButton>("AktSparen").IsChecked == true ? Txt.S("geht der PC in den Energiesparmodus", "the PC goes to sleep") : Txt.S("fährt der PC herunter", "the PC shuts down");
             string kopf, unter;
             if (laeuft)
             {
-                kopf = s.RuheRest > 0 ? "Alles fertig, prüfe noch kurz" : "Überwachung läuft";
-                unter = s.RuheRest > 0 ? "Startet in " + Math.Ceiling(s.RuheRest) + " Sekunden kein neuer Download, " + aktion + "."
-                      : "Danach " + aktion + ". Bis dahin bleibt der Standby gesperrt.";
-                if (s.Test) unter = unter.TrimEnd('.') + " (nur Testlauf).";
+                kopf = s.RuheRest > 0 ? Txt.S("Alles fertig, prüfe noch kurz", "All done, checking once more") : Txt.S("Überwachung läuft", "Monitoring");
+                unter = s.RuheRest > 0 ? Txt.S("Startet in ", "If no new download starts within ") + Math.Ceiling(s.RuheRest) + Txt.S(" Sekunden kein neuer Download, ", " seconds, ") + aktion + "."
+                      : Txt.S("Danach ", "When everything is done, ") + aktion + Txt.S(". Bis dahin bleibt der Standby gesperrt.", ". Standby is blocked until then.");
+                if (s.Test) unter = unter.TrimEnd('.') + Txt.S(" (nur Testlauf).", " (test run only).");
             }
             else if (ergebnis != null && (aktiv == 0 || (DateTime.Now - ergebnisZeit).TotalSeconds < 20))
             {
-                kopf = ergebnisGut ? "Downloads fertig" : "Nicht mehr überwacht";
-                unter = ergebnis + " (" + ergebnisZeit.ToString("HH:mm") + " Uhr)";
+                kopf = ergebnisGut ? Txt.S("Downloads fertig", "Downloads finished") : Txt.S("Nicht mehr überwacht", "No longer monitoring");
+                unter = ergebnis() + " (" + ergebnisZeit.ToString("HH:mm") + Txt.S(" Uhr)", ")");
             }
-            else if (aktiv > 0) { kopf = aktiv == 1 ? "1 Download läuft" : aktiv + " Downloads laufen"; unter = "Starte die Überwachung, danach " + aktion + "."; }
-            else { kopf = s.VollGemessen ? "Kein aktiver Download" : "Suche nach Downloads"; unter = "Die Überwachung lässt sich starten, sobald etwas lädt."; }
-            if (!laeuft && o == null) unter = "Bitte zuerst die rot markierte Angabe unter Weitere Einstellungen korrigieren.";
+            else if (aktiv > 0) { kopf = aktiv == 1 ? Txt.S("1 Download läuft", "1 download running") : aktiv + Txt.S(" Downloads laufen", " downloads running"); unter = Txt.S("Starte die Überwachung, danach ", "Start monitoring. When everything is done, ") + aktion + "."; }
+            else { kopf = s.VollGemessen ? Txt.S("Kein aktiver Download", "No active download") : Txt.S("Suche nach Downloads", "Looking for downloads"); unter = Txt.S("Die Überwachung lässt sich starten, sobald etwas lädt.", "You can start monitoring as soon as something is downloading."); }
+            if (!laeuft && o == null) unter = Txt.S("Bitte zuerst die rot markierte Angabe unter Weitere Einstellungen korrigieren.", "Please correct the value marked in red under More settings first.");
             F<TextBlock>("Kopf").Text = kopf; F<TextBlock>("Unterzeile").Text = unter;
-            Fenster.Title = (laeuft ? kopf + " – " : "") + "Download-Wächter";
+            Fenster.Title = (laeuft ? kopf + " – " : "") + Txt.S("Download-Wächter", "Download Watcher");
             F<Border>("TestMarke").Visibility = F<CheckBox>("CTest").IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
 
             var knopf = F<Button>("Start");
-            knopf.Content = laeuft ? "Überwachung beenden" : warteAufStart ? "Startet ..." : "Überwachung starten";
+            knopf.Content = laeuft ? Txt.S("Überwachung beenden", "Stop monitoring") : warteAufStart ? Txt.S("Startet ...", "Starting ...") : Txt.S("Überwachung starten", "Start monitoring");
             knopf.Background = laeuft ? Pinsel("#2B303A") : Pinsel("#7DB4FF");
             knopf.IsEnabled = laeuft || (aktiv > 0 && o != null && !warteAufStart);
             knopf.Foreground = !knopf.IsEnabled ? Leise : laeuft ? Text : Pinsel("#10141B");
@@ -319,7 +368,7 @@ namespace DownloadWaechter
             var w = F<TextBlock>("Warnung");
             bool warnen = unsicher.Count > 0 && F<RadioButton>("AktNichts").IsChecked != true;
             w.Visibility = warnen ? Visibility.Visible : Visibility.Collapsed;
-            if (warnen) w.Text = "Bei " + string.Join(" und ", unsicher) + " ist nur sichtbar, ob Daten geschrieben werden. Ein pausierter oder hängender Download gilt deshalb nach " + (grenzen.LeerlaufSekunden == 60 ? "1 Minute" : grenzen.LeerlaufSekunden / 60 + " Minuten") + " als fertig.";
+            if (warnen) w.Text = Txt.S("Bei ", "For ") + string.Join(Txt.S(" und ", " and "), unsicher) + Txt.S(" ist nur sichtbar, ob Daten geschrieben werden. Ein pausierter oder hängender Download gilt deshalb nach ", ", the app can only see whether data is being written. A paused or stalled download therefore counts as finished after ") + (grenzen.LeerlaufSekunden == 60 ? Txt.S("1 Minute", "1 minute") : grenzen.LeerlaufSekunden / 60 + Txt.S(" Minuten", " minutes")) + Txt.S(" als fertig.", ".");
 
             F<Grid>("Countdown").Visibility = phase == Phase.Countdown ? Visibility.Visible : Visibility.Collapsed;
             F<ScrollViewer>("Inhalt").IsEnabled = phase != Phase.Countdown;
@@ -327,7 +376,7 @@ namespace DownloadWaechter
             {
                 countdownBis = uhr.Elapsed.TotalSeconds + s.CountdownRest;
                 F<TextBlock>("CZahl").Text = "" + (int)Math.Ceiling(s.CountdownRest);
-                F<TextBlock>("CText").Text = (F<RadioButton>("AktSparen").IsChecked == true ? "Der PC geht gleich in den Energiesparmodus." : "Der PC fährt gleich herunter.") + (s.Test ? " (Nur Testlauf, es passiert nichts.)" : "");
+                F<TextBlock>("CText").Text = (F<RadioButton>("AktSparen").IsChecked == true ? Txt.S("Der PC geht gleich in den Energiesparmodus.", "The PC is about to go to sleep.") : Txt.S("Der PC fährt gleich herunter.", "The PC is about to shut down.")) + (s.Test ? Txt.S(" (Nur Testlauf, es passiert nichts.)", " (Test run only, nothing will happen.)") : "");
                 if (!vorherCountdown)
                 {
                     takt.Start();
@@ -346,8 +395,7 @@ namespace DownloadWaechter
         [STAThread]
         static void Main()
         {
-            var de = CultureInfo.GetCultureInfo("de-DE");
-            CultureInfo.DefaultThreadCurrentCulture = de; Thread.CurrentThread.CurrentCulture = de;
+            Txt.Setze("");
             bool erster;
             using (var sperre = new Mutex(true, @"Local\GameLauncher-DownloadWaechter-App", out erster))
             {
@@ -365,7 +413,7 @@ namespace DownloadWaechter
                     o.Fenster.Loaded += (s, e) => o.Los();
                     app.Run(o.Fenster);
                 }
-                catch (Exception e) { MessageBox.Show("Der Download-Wächter musste beendet werden:\n\n" + e.Message, "Download-Wächter", MessageBoxButton.OK, MessageBoxImage.Error); }
+                catch (Exception e) { MessageBox.Show(Txt.S("Der Download-Wächter musste beendet werden:\n\n", "Download Watcher had to close:\n\n") + e.Message, Txt.S("Download-Wächter", "Download Watcher"), MessageBoxButton.OK, MessageBoxImage.Error); }
             }
         }
     }
