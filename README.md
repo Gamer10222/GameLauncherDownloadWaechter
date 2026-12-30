@@ -6,6 +6,8 @@ Wartet, bis deine Spiele-Downloads fertig sind, und fährt den PC danach herunte
 
 Es gibt zwei Varianten: eine Windows-App mit Oberfläche und ein PowerShell-Skript. Beide sind auf Deutsch und Englisch verfügbar.
 
+<img width="750" height="1011" alt="image" src="https://github.com/user-attachments/assets/3a438847-45c0-43d4-a6b9-2dad1be7bcca" />
+
 ## Funktionen
 
 - Überwacht sechs Clients, einzeln an- und abwählbar
