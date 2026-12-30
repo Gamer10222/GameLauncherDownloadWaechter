@@ -6,6 +6,9 @@ Waits until your game downloads have finished, then shuts the PC down or puts it
 
 There are two versions: a Windows app with a graphical interface and a PowerShell script. Both are available in German and English. ("Download-Wächter" is German for "download watcher".)
 
+<img width="755" height="997" alt="image" src="https://github.com/user-attachments/assets/dea21b44-13da-4e86-861a-6a6ee2f4606b" />
+
+
 ## Features
 
 - Monitors six clients, each of which can be switched on or off
